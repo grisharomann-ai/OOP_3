@@ -1,0 +1,8 @@
+com/music/instruments/Entity/DigitalInstrument.class
+com/music/instruments/Repository/BrandRepository.class
+com/music/instruments/Repository/InstrumentRepository.class
+com/music/instruments/Entity/Brand.class
+com/music/instruments/MusicalInstrumentsApp.class
+com/music/instruments/Controller/HomeController.class
+com/music/instruments/Entity/AnalogInstrument.class
+com/music/instruments/Entity/Instrument.class

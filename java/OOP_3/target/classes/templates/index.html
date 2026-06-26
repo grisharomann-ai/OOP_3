@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Музыкальные инструменты</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: background-color 0.3s ease;
+            min-height: 100vh;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        body.white { background: white; }
+        body.lightblue { background: #e3f2fd; }
+        body.lightgray { background: #e0e0e0; }
+        body.darkgray { background: #9e9e9e; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .toolbar {
+            background: white;
+            border-radius: 15px;
+            padding: 15px 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .toolbar button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-add { background: #4caf50; color: white; }
+        .btn-update { background: #ff9800; color: white; }
+        .btn-delete { background: #f44336; color: white; }
+        .filter-area input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            width: 120px;
+        }
+        .status {
+            margin-left: auto;
+            padding: 8px 15px;
+            background: #e0e0e0;
+            border-radius: 20px;
+            font-size: 14px;
+        }
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 20px;
+        }
+        .instruments-list {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        .instruments-list h2 { margin-bottom: 15px; color: #333; font-size: 18px; }
+        .instrument-item {
+            border: 1px solid #eee;
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 10px;
+            cursor: pointer;
+        }
+        .instrument-item:hover { background: #f5f5f5; transform: translateX(5px); }
+        .instrument-item.selected {
+            background: #e3f2fd;
+            border-color: #2196f3;
+            border-left: 4px solid #2196f3;
+        }
+        .instrument-name { font-weight: bold; font-size: 16px; margin-bottom: 5px; }
+        .instrument-details { font-size: 12px; color: #666; }
+        .edit-panel {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .edit-panel h2 { margin-bottom: 20px; color: #333; font-size: 18px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 600; color: #555; font-size: 13px; }
+        .form-group input, .form-group select { width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+        .radio-group { display: flex; gap: 20px; }
+        .radio-group label { display: flex; align-items: center; gap: 5px; font-weight: normal; }
+        .radio-group input { width: auto; }
+        .error { color: #f44336; font-size: 11px; margin-top: 5px; display: none; }
+        .info-panel { background: #f8f9fa; padding: 12px; border-radius: 8px; margin: 15px 0; font-size: 13px; border-left: 3px solid #2196f3; }
+        .error-message { background: #ffebee; color: #c62828; padding: 10px; border-radius: 8px; margin-top: 15px; display: none; font-size: 13px; }
+        #actionModal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            z-index: 1000;
+            min-width: 300px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        #actionModal button {
+            margin: 5px;
+            padding: 8px 12px;
+            background: #2196f3;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 100%;
+        }
+        #actionModal button:hover { background: #0b7dda; }
+        #modalOverlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 999;
+        }
+        .empty-message { text-align: center; padding: 40px 20px; color: #999; font-size: 16px; }
+        @media (max-width: 768px) { .main-content { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body class="white">
+<div class="container">
+    <div class="toolbar">
+        <select id="colorSelect">
+            <option value="white">Белый</option>
+            <option value="lightblue">Голубой</option>
+            <option value="lightgray">Серый</option>
+            <option value="darkgray">Тёмный</option>
+        </select>
+
+        <div class="filter-area">
+            <span>Фильтр по ID бренда:</span>
+            <input type="number" id="brandIdInput" placeholder="Введите ID" min="1">
+        </div>
+
+        <button class="btn-add" onclick="addInstrument()">Добавить</button>
+        <button class="btn-update" onclick="updateInstrument()">Обновить</button>
+        <button class="btn-delete" onclick="deleteInstrument()">Удалить</button>
+        <div class="status" id="statusBar">Введите ID бренда</div>
+    </div>
+
+    <div class="main-content">
+        <div class="instruments-list">
+            <h2>Список инструментов</h2>
+            <div id="instrumentsContainer">
+                <div class="empty-message">Введите ID бренда, чтобы увидеть инструменты</div>
+            </div>
+        </div>
+
+        <div class="edit-panel">
+            <h2>Редактирование инструмента</h2>
+            <div class="form-group">
+                <label>Название:</label>
+                <input type="text" id="txtName" placeholder="Название инструмента">
+                <div class="error" id="errorName">Название обязательно</div>
+            </div>
+            <div class="form-group">
+                <label>Бренд:</label>
+                <select id="selBrand" required>
+                    <option th:each="brand : ${brands}" th:value="${brand.id}" th:text="${brand.name}"></option>
+                </select>
+                <div class="error" id="errorBrand">Бренд обязателен</div>
+            </div>
+            <div class="form-group">
+                <label>Год:</label>
+                <input type="number" id="txtYear" placeholder="Год выпуска">
+                <div class="error" id="errorYear">Год от 1500 до 2025</div>
+            </div>
+            <div class="form-group">
+                <label>Вид инструмента:</label>
+                <input type="text" id="txtType" placeholder="струнный/клавишный/духовой/ударный">
+                <div class="error" id="errorType">Вид обязателен</div>
+            </div>
+            <div class="form-group">
+                <label>Тип инструмента:</label>
+                <div class="radio-group">
+                    <label><input type="radio" name="instrumentType" value="analog" checked> Аналоговый</label>
+                    <label><input type="radio" name="instrumentType" value="digital"> Цифровой</label>
+                </div>
+            </div>
+            <div id="analogPanel">
+                <div class="form-group">
+                    <label>Количество струн/клавиш:</label>
+                    <input type="number" id="txtCount" placeholder="Количество">
+                </div>
+                <div class="form-group">
+                    <label>Строй:</label>
+                    <input type="text" id="txtTuning" placeholder="Строй (EADGBE)">
+                </div>
+            </div>
+            <div id="digitalPanel" style="display: none;">
+                <div class="form-group">
+                    <label>Модуляция:</label>
+                    <div class="radio-group">
+                        <label><input type="radio" name="modulation" value="yes"> Есть</label>
+                        <label><input type="radio" name="modulation" value="no" checked> Нет</label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Фильтр:</label>
+                    <select id="cmbFilter">
+                        <option>Нет</option>
+                        <option>Low-pass</option>
+                        <option>High-pass</option>
+                        <option>Band-pass</option>
+                        <option>Notch</option>
+                    </select>
+                </div>
+            </div>
+            <div class="info-panel" id="infoPanel"></div>
+            <div class="error-message" id="errorMessage"></div>
+        </div>
+    </div>
+</div>
+
+<div id="actionModal">
+    <h3 id="modalTitle">Действия с инструментом</h3>
+    <div id="modalContent"></div>
+    <div id="modalButtons"></div>
+    <button onclick="closeModal()">Закрыть</button>
+</div>
+<div id="modalOverlay" onclick="closeModal()"></div>
+
+<script>
+    let instruments = [];
+    let selectedInstrumentId = null;
+
+    document.querySelectorAll('input[name="instrumentType"]').forEach(radio => {
+        radio.addEventListener('change', function() {
+            if (this.value === 'analog') {
+                document.getElementById('analogPanel').style.display = 'block';
+                document.getElementById('digitalPanel').style.display = 'none';
+            } else {
+                document.getElementById('analogPanel').style.display = 'none';
+                document.getElementById('digitalPanel').style.display = 'block';
+            }
+        });
+    });
+
+    document.getElementById('colorSelect').addEventListener('change', function() {
+        document.body.className = this.value;
+    });
+
+    // фильтр по id
+    document.getElementById('brandIdInput').addEventListener('input', function() {
+        const val = this.value.trim();
+        if (val === '') {
+            showEmptyList('Введите ID бренда, чтобы увидеть инструменты');
+            updateStatus('Введите ID бренда', false);
+            return;
+        }
+        const brandId = parseInt(val, 10);
+        if (isNaN(brandId) || brandId < 1) {
+            showEmptyList('Введите корректный id');
+            updateStatus('Некорректный ID', true);
+            return;
+        }
+        fetch('/instruments/by-brand/' + brandId)
+            .then(response => response.json())
+            .then(data => {
+                instruments = data;
+                if (instruments.length === 0) {
+                    showEmptyList('Инструментов с данным брендом не найдено');
+                    updateStatus('Нет инструментов для бренда ID: ' + brandId, false);
+                    return;
+                }
+                displayInstruments();
+                updateStatus('Найдено: ' + instruments.length, false);
+            })
+            .catch(error => {
+                showEmptyList('Ошибка загрузки');
+                updateStatus('Ошибка: ' + error.message, true);
+            });
+    });
+
+    function showEmptyList(msg) {
+        const container = document.getElementById('instrumentsContainer');
+        container.innerHTML = '<div class="empty-message">' + msg + '</div>';
+        instruments = [];
+        selectedInstrumentId = null;
+        clearFields();
+    }
+
+    function displayInstruments() {
+        const container = document.getElementById('instrumentsContainer');
+        if (!container) return;
+        container.innerHTML = '';
+        if (!instruments || instruments.length === 0) {
+            container.innerHTML = '<div class="empty-message">Нет инструментов</div>';
+            return;
+        }
+        instruments.forEach(inst => {
+            const div = document.createElement('div');
+            div.className = 'instrument-item';
+            if (selectedInstrumentId === inst.id) div.classList.add('selected');
+            div.onclick = (e) => { if (e.target.tagName !== 'BUTTON') selectInstrument(inst.id); };
+            const typeName = inst.stringCount !== undefined ? 'Аналоговый' : 'Цифровой';
+            const brandName = inst.brand ? inst.brand.name : 'Нет бренда';
+            div.innerHTML = `
+                <div class="instrument-name">${inst.name}</div>
+                <div class="instrument-details">${brandName} (${inst.year}) | ${typeName}</div>
+                <button onclick="showActions(${inst.id}); event.stopPropagation();" style="margin-top:8px; background:#6f42c1; color:white; border:none; border-radius:5px; padding:5px 10px;">Вызвать методы</button>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function selectInstrument(id) {
+        selectedInstrumentId = id;
+        const instrument = instruments.find(i => i.id === id);
+        if (!instrument) return;
+        document.getElementById('txtName').value = instrument.name || '';
+        document.getElementById('txtYear').value = instrument.year || '';
+        document.getElementById('txtType').value = instrument.type || '';
+        const selBrand = document.getElementById('selBrand');
+        if (instrument.brand) selBrand.value = instrument.brand.id;
+        else selBrand.selectedIndex = 0;
+        const isAnalog = instrument.stringCount !== undefined;
+        if (isAnalog) {
+            document.querySelector('input[name="instrumentType"][value="analog"]').checked = true;
+            document.getElementById('analogPanel').style.display = 'block';
+            document.getElementById('digitalPanel').style.display = 'none';
+            document.getElementById('txtCount').value = instrument.stringCount || '';
+            document.getElementById('txtTuning').value = instrument.tuning || '';
+            document.getElementById('infoPanel').innerHTML = `Аналоговый | Вид: ${instrument.type} | Струн/клавиш: ${instrument.stringCount} | Строй: ${instrument.tuning}`;
+        } else {
+            document.querySelector('input[name="instrumentType"][value="digital"]').checked = true;
+            document.getElementById('analogPanel').style.display = 'none';
+            document.getElementById('digitalPanel').style.display = 'block';
+            const modulation = instrument.hasModulation ? 'yes' : 'no';
+            document.querySelector(`input[name="modulation"][value="${modulation}"]`).checked = true;
+            const filterSelect = document.getElementById('cmbFilter');
+            for (let i = 0; i < filterSelect.options.length; i++) {
+                if (filterSelect.options[i].value === instrument.filter) {
+                    filterSelect.selectedIndex = i;
+                    break;
+                }
+            }
+            document.getElementById('infoPanel').innerHTML = `Цифровой | Вид: ${instrument.type} | Модуляция: ${instrument.hasModulation ? 'есть' : 'нет'} | Фильтр: ${instrument.filter}`;
+        }
+        displayInstruments();
+    }
+
+    function clearFields() {
+        document.getElementById('txtName').value = '';
+        document.getElementById('txtYear').value = '';
+        document.getElementById('txtType').value = '';
+        document.getElementById('txtCount').value = '';
+        document.getElementById('txtTuning').value = '';
+        document.getElementById('selBrand').selectedIndex = 0;
+        document.querySelector('input[name="modulation"][value="no"]').checked = true;
+        document.getElementById('cmbFilter').selectedIndex = 0;
+        document.getElementById('infoPanel').innerHTML = '';
+        document.getElementById('errorMessage').style.display = 'none';
+        ['errorName','errorBrand','errorYear','errorType'].forEach(id => document.getElementById(id).style.display = 'none');
+        selectedInstrumentId = null;
+    }
+
+    function getInstrumentData() {
+        const name = document.getElementById('txtName').value.trim();
+        const brandId = parseInt(document.getElementById('selBrand').value);
+        const year = parseInt(document.getElementById('txtYear').value);
+        const type = document.getElementById('txtType').value.trim();
+        const isAnalog = document.querySelector('input[name="instrumentType"]:checked').value === 'analog';
+        const errors = [];
+        if (!name) errors.push('Название');
+        if (!brandId) errors.push('Бренд');
+        if (isNaN(year) || year < 1500 || year > 2025) errors.push('Год');
+        if (!type) errors.push('Вид');
+        if (errors.length) {
+            updateStatus('Ошибка: ' + errors.join(', '), true);
+            return null;
+        }
+        const instrument = { name, brandId, year, type };
+        if (isAnalog) {
+            instrument.stringCount = parseInt(document.getElementById('txtCount').value) || 0;
+            instrument.tuning = document.getElementById('txtTuning').value.trim() || 'Стандартный';
+        } else {
+            instrument.hasModulation = document.querySelector('input[name="modulation"]:checked').value === 'yes';
+            instrument.filter = document.getElementById('cmbFilter').value;
+        }
+        return instrument;
+    }
+
+    function addInstrument() {
+        const instrument = getInstrumentData();
+        if (!instrument) return;
+        fetch('/instruments/api', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(instrument)
+        })
+        .then(response => response.json())
+        .then(() => {
+            document.getElementById('brandIdInput').value = '';
+            showEmptyList('Введите ID бренда, чтобы увидеть инструменты');
+            clearFields();
+            updateStatus('Инструмент добавлен', false);
+        })
+        .catch(error => updateStatus('Ошибка добавления: ' + error.message, true));
+    }
+
+    function updateInstrument() {
+        if (!selectedInstrumentId) {
+            updateStatus('Выберите инструмент', true);
+            return;
+        }
+        const instrument = getInstrumentData();
+        if (!instrument) return;
+        instrument.id = selectedInstrumentId;
+        fetch('/instruments/api/' + selectedInstrumentId, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(instrument)
+        })
+        .then(response => response.json())
+        .then(() => {
+            const brandId = document.getElementById('brandIdInput').value.trim();
+            if (brandId) {
+                document.getElementById('brandIdInput').dispatchEvent(new Event('input'));
+            } else {
+                showEmptyList('Введите ID бренда для просмотра');
+            }
+            updateStatus('Инструмент обновлён', false);
+        })
+        .catch(error => updateStatus('Ошибка обновления: ' + error.message, true));
+    }
+
+    function deleteInstrument() {
+        if (!selectedInstrumentId) {
+            updateStatus('Выберите инструмент', true);
+            return;
+        }
+        if (!confirm('Удалить инструмент?')) return;
+        fetch('/instruments/api/' + selectedInstrumentId, { method: 'DELETE' })
+            .then(() => {
+                const brandId = document.getElementById('brandIdInput').value.trim();
+                if (brandId) {
+                    document.getElementById('brandIdInput').dispatchEvent(new Event('input'));
+                } else {
+                    showEmptyList('Введите ID бренда для просмотра');
+                }
+                clearFields();
+                updateStatus('Инструмент удалён', false);
+            })
+            .catch(error => updateStatus('Ошибка удаления: ' + error.message, true));
+    }
+
+    function updateStatus(message, isError) {
+        const statusBar = document.getElementById('statusBar');
+        const errorMessage = document.getElementById('errorMessage');
+        if (isError) {
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+            setTimeout(() => errorMessage.style.display = 'none', 3000);
+        } else {
+            errorMessage.style.display = 'none';
+        }
+        statusBar.textContent = message;
+        statusBar.style.background = isError ? '#ffebee' : '#e0e0e0';
+        setTimeout(() => { if (!isError) statusBar.style.background = '#e0e0e0'; }, 3000);
+    }
+
+    function showActions(instrumentId) {
+        fetch('/instrument/data/' + instrumentId)
+            .then(response => response.json())
+            .then(instrument => {
+                const modalContent = document.getElementById('modalContent');
+                const modalButtons = document.getElementById('modalButtons');
+                document.getElementById('modalTitle').innerText = 'Действия: ' + instrument.name;
+                let info = `<p><strong>Тип:</strong> ${instrument.stringCount !== undefined ? 'Аналоговый' : 'Цифровой'}</p>`;
+                if (instrument.stringCount !== undefined) {
+                    info += `<p><strong>Вид:</strong> ${instrument.type}</p><p><strong>Струн/клавиш:</strong> ${instrument.stringCount}</p><p><strong>Строй:</strong> ${instrument.tuning}</p>`;
+                } else {
+                    info += `<p><strong>Вид:</strong> ${instrument.type}</p><p><strong>Модуляция:</strong> ${instrument.hasModulation ? 'есть' : 'нет'}</p><p><strong>Фильтр:</strong> ${instrument.filter}</p>`;
+                }
+                modalContent.innerHTML = info;
+                let buttonsHtml = '';
+                if (instrument.stringCount !== undefined) {
+                    buttonsHtml = `
+                        <button onclick="callAction('/instrument/play/${instrumentId}')">Воспроизвести звук (override)</button>
+                        <button onclick="callAction('/instrument/description/${instrumentId}')">Описание звука (override)</button>
+                        <button onclick="callAction('/instrument/tune-base/${instrumentId}')">Настроить (базовый)</button>
+                        <button onclick="callAction('/instrument/print-info/${instrumentId}')">Базовая информация (базовый)</button>
+                        <button onclick="callAction('/instrument/tune/${instrumentId}')">Расстроить (собственный)</button>
+                        <button onclick="callAction('/instrument/clean/${instrumentId}')">Почистить (собственный)</button>`;
+                } else {
+                    buttonsHtml = `
+                        <button onclick="callAction('/instrument/play/${instrumentId}')">Воспроизвести звук (override)</button>
+                        <button onclick="callAction('/instrument/description/${instrumentId}')">Описание звука (override)</button>
+                        <button onclick="callAction('/instrument/tune-base/${instrumentId}')">Настроить (базовый)</button>
+                        <button onclick="callAction('/instrument/print-info/${instrumentId}')">Базовая информация (базовый)</button>
+                        <button onclick="callAction('/instrument/update-software/${instrumentId}')">Обновить ПО (собственный)</button>
+                        <button onclick="callAction('/instrument/save-preset/${instrumentId}')">Сохранить пресет (собственный)</button>`;
+                }
+                modalButtons.innerHTML = buttonsHtml;
+                document.getElementById('actionModal').style.display = 'block';
+                document.getElementById('modalOverlay').style.display = 'block';
+            })
+            .catch(error => alert('Ошибка загрузки данных: ' + error));
+    }
+
+    function closeModal() {
+        document.getElementById('actionModal').style.display = 'none';
+        document.getElementById('modalOverlay').style.display = 'none';
+    }
+
+    function callAction(url) {
+        fetch(url)
+            .then(response => response.text())
+            .then(message => alert(message))
+            .catch(error => alert('Ошибка: ' + error));
+    }
+
+    // При загрузке – пустой список
+    showEmptyList('Введите ID бренда, чтобы увидеть инструменты');
+</script>
+</body>
+</html>
